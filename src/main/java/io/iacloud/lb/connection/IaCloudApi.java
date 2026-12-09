@@ -11,7 +11,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -42,6 +44,17 @@ import java.util.Map;
  */
 public class IaCloudApi {
 
+    /**
+ * Runtime list of allowed algorithms.
+ *
+ * <p>This list is initialized from config.properties and updated during
+ * simulation by removing algorithms already predicted by IA-Cloud.</p>
+ */
+    private static final List<String> activeAllowedAlgorithms = new ArrayList<>();
+
+
+
+
     private static final HttpClient client = HttpClient.newHttpClient();
 
     private static JsonObject optimizedAlgorithm = null;
@@ -63,6 +76,10 @@ public class IaCloudApi {
      */
     public static int[] getMetrics() {
         return metrics;
+    }
+
+    public static int getActiveAllowedAlgorithms() {
+        return activeAllowedAlgorithms.size();
     }
 
     /**
@@ -110,8 +127,22 @@ public class IaCloudApi {
             throw new IllegalArgumentException("Invalid metric position: " + pos);
         }
 
+
         metrics[pos] = metrics[pos] == 0 ? 1 : 0;
     }
+
+
+        /**
+         * Converts a binary metric value to yes/no.
+         *
+         * @param value metric value, usually 1 or 0
+         * @return "yes" if value is 1, otherwise "no"
+         */
+        private static String metricToYesNo(int value) {
+            return value == 1 ? "yes" : "no";
+        }
+
+
 
     /**
      * Reads a string value from the configuration file.
@@ -211,41 +242,70 @@ private static String getSelectedEndpoint() {
     return LoadBalancingPolicy.API;
 }
 
-    /**
-     * Loads configuration from {@code config.properties}.
-     *
-     * @throws IOException if configuration file cannot be loaded
-     */
-    private static void loadPropreties() throws IOException {
 
-        config = new ConfigManager("config.properties");
+/**
+ * Loads configuration from config.properties.
+ *
+ * Sensitive values such as API keys are not displayed
+ * in the console.
+ *
+ * @throws IOException if configuration cannot be loaded
+ */
+private static void loadPropreties() throws IOException {
 
-        Map<String, String> metricsMap = new LinkedHashMap<>();
+    config = new ConfigManager("config.properties");
 
-        LoadBalancingPolicy.API =
-        config.getString("api").trim();
+    Map<String, String> metricsMap = new LinkedHashMap<>();
 
-        LoadBalancingPolicy.CUSTOMIZED_API =
-        config.getString("customized_api", "").trim();
+    LoadBalancingPolicy.API =
+            config.getString("api").trim();
 
-        LoadBalancingPolicy.API_KEY =
-        config.getString("api_key").trim();
+    LoadBalancingPolicy.CUSTOMIZED_API =
+            config.getString("customized_api", "").trim();
 
-        metrics = new int[metricCount];
+    LoadBalancingPolicy.API_KEY =
+            config.getString("api_key").trim();
 
-        System.out.println("======================= Load file config ==============================");
-        config.printAll();
-        System.out.println("======================= ---------------- ==============================");
+    if (LoadBalancingPolicy.API_KEY.isEmpty()) {
+        throw new IllegalStateException(
+                "IA-Cloud API key is missing."
+        );
+    }
 
-        for (String key : config.getAllKeys()) {
+    metrics = new int[metricCount];
 
-            String value = config.getString(key).trim().toLowerCase();
+    System.out.println(
+        "================ Load file config ================"
+    );
 
-            metricsMap.put(key, value);
+    for (String key : config.getAllKeys()) {
+
+        String value = config.getString(key).trim();
+
+        // Never display sensitive credentials.
+        if (key.equalsIgnoreCase("api_key")
+                || key.toLowerCase().contains("secret")
+                || key.toLowerCase().contains("password")
+                || key.toLowerCase().contains("token")) {
+
+            System.out.println(key + " = ********");
+
+            continue;
         }
 
-        fromPropretiesToMetrics(metricsMap);
+        // Display non-sensitive properties.
+        System.out.println(key + " = " + value);
+
+        metricsMap.put(key, value.toLowerCase());
     }
+
+    System.out.println(
+        "=================================================="
+    );
+
+    fromPropretiesToMetrics(metricsMap);
+}
+
 
     /**
      * Initializes IA-Cloud API communication.
@@ -272,42 +332,80 @@ private static String getSelectedEndpoint() {
         connect();
     }
 
-    /**
-     * Builds the JSON request body.
-     *
-     * <p>If {@code use_allowed_algorithms=yes}, the request body includes
-     * the {@code allowed_algorithms} array. Otherwise, only
-     * {@code array_param} is sent.</p>
-     *
-     * @return JSON request body
-     */
-   private static String buildRequestBody() {
+
+
+
+/**
+ * Builds the JSON body expected by the Laravel API.
+ *
+ * Converts IA-Cloud binary QoS metrics:
+ * 1 -> "yes"
+ * 0 -> "no"
+ *
+ * If customized mode is enabled, the allowed algorithms
+ * are also included in the request.
+ *
+ * @return JSON request body
+ */
+private static String buildRequestBody() {
+
+    if (metrics == null || metrics.length != 9) {
+        throw new IllegalStateException(
+                "IA-Cloud requires exactly 9 QoS metrics."
+        );
+    }
 
     JsonObject body = new JsonObject();
 
-    JsonArray arrayParam = new JsonArray();
+    // QoS parameters expected by Laravel.
+    body.addProperty(
+            "performance", metricToYesNo(metrics[0]));
 
-    for (int metric : metrics) {
-        arrayParam.add(metric);
-    }
+    body.addProperty(
+            "throughput", metricToYesNo(metrics[1]));
 
-    body.add("array_param", arrayParam);
+    body.addProperty(
+            "overhead", metricToYesNo(metrics[2]));
 
+    body.addProperty(
+            "tolerant", metricToYesNo(metrics[3]));
+
+    body.addProperty(
+            "migration_time", metricToYesNo(metrics[4]));
+
+    body.addProperty(
+            "response_time", metricToYesNo(metrics[5]));
+
+    body.addProperty(
+            "resource_utilization", metricToYesNo(metrics[6]));
+
+    body.addProperty(
+            "scalability", metricToYesNo(metrics[7]));
+
+    body.addProperty(
+            "power_saving", metricToYesNo(metrics[8]));
+
+    // Customized prediction: optional algorithm filtering.
     if (isAllowedAlgorithmsEnabled()) {
 
-        JsonArray allowedAlgorithms = getAllowedAlgorithmsFromConfig();
+        JsonArray allowedAlgorithms =
+                getAllowedAlgorithmsFromConfig();
 
         if (allowedAlgorithms.isEmpty()) {
             throw new IllegalStateException(
-                    "use_allowed_algorithms=yes but allowed_algorithms is empty."
+                    "No allowed algorithms are configured."
             );
         }
 
-        body.add("allowed_algorithms", allowedAlgorithms);
+        body.add(
+                "allowed_algorithms",
+                allowedAlgorithms
+        );
     }
 
     return body.toString();
 }
+
 
     /**
      * Checks whether allowed algorithms mode is enabled.
@@ -339,32 +437,90 @@ private static String getSelectedEndpoint() {
      *
      * @return JSON array of allowed algorithms
      */
-    private static JsonArray getAllowedAlgorithmsFromConfig() {
+    /**
+ * Reads allowed algorithms from the configuration file and stores them
+ * in the runtime activeAllowedAlgorithms list.
+ *
+ * <p>This method is called only once when the list is empty.</p>
+ *
+ * @return JSON array of currently allowed algorithms
+ */
+private static JsonArray getAllowedAlgorithmsFromConfig() {
 
-        JsonArray allowedAlgorithms = new JsonArray();
+    if (activeAllowedAlgorithms.isEmpty()) {
 
         String value = config.getString(
                 "allowed_algorithms",
                 ""
         ).trim();
 
-        if (value.isBlank()) {
-            return allowedAlgorithms;
-        }
+        if (!value.isBlank()) {
 
-        String[] algorithms = value.split(",");
+            String[] algorithms = value.split(",");
 
-        for (String algorithm : algorithms) {
+            for (String algorithm : algorithms) {
 
-            String cleanAlgorithm = algorithm.trim();
+                String cleanAlgorithm = algorithm.trim();
 
-            if (!cleanAlgorithm.isBlank()) {
-                allowedAlgorithms.add(cleanAlgorithm);
+                if (!cleanAlgorithm.isBlank()) {
+                    activeAllowedAlgorithms.add(cleanAlgorithm);
+                }
             }
         }
-
-        return allowedAlgorithms;
     }
+
+    return getActiveAllowedAlgorithmsAsJsonArray();
+}
+
+
+/**
+ * Converts the runtime active allowed algorithms list to JsonArray.
+ *
+ * @return JSON array of active allowed algorithms
+ */
+private static JsonArray getActiveAllowedAlgorithmsAsJsonArray() {
+
+    JsonArray allowedAlgorithms = new JsonArray();
+
+    for (String algorithm : activeAllowedAlgorithms) {
+        allowedAlgorithms.add(algorithm);
+    }
+
+    return allowedAlgorithms;
+}
+
+/**
+ * Removes the last predicted algorithm from activeAllowedAlgorithms.
+ *
+ * <p>This prevents IA-Cloud from selecting the same algorithm again
+ * during the next customized prediction request.</p>
+ *
+ * @param predictedAlgorithm algorithm predicted by IA-Cloud
+ */
+public static void excludePredictedAlgorithm(String predictedAlgorithm) {
+
+    if (predictedAlgorithm == null || predictedAlgorithm.isBlank()) {
+        return;
+    }
+
+    boolean removed = activeAllowedAlgorithms.removeIf(
+            algorithm -> algorithm.equalsIgnoreCase(predictedAlgorithm.trim())
+    );
+
+    if (removed) {
+        System.out.println(
+                "Excluded predicted algorithm from next prediction: "
+                        + predictedAlgorithm
+        );
+    }
+
+    System.out.println(
+            "Remaining allowed algorithms: "
+                    + activeAllowedAlgorithms
+    );
+}
+
+
 
     /**
      * Sends the HTTP POST request to the IA-Cloud Prediction API.

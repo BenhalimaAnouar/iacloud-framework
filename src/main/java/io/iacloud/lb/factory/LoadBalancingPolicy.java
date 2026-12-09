@@ -18,7 +18,9 @@ public class LoadBalancingPolicy {
 
 
 
-public static final String ROUND_ROBIN = "RR";
+   public static final String ROUND_ROBIN = "RR";
+
+    public static final String WEIGHTED_ROUND_ROBIN = "WRR";
 
     public static final String PALB = "PALB";
 
@@ -26,9 +28,9 @@ public static final String ROUND_ROBIN = "RR";
 
     public static final String ACTIVE_CLUSTERING = "ActiveClustering";
 
-    public static final String MIN_MIN = "MinMin";
+    public static final String MIN_MIN = "Min-Min";
 
-    public static final String MAX_MIN = "MaxMin";
+    public static final String MAX_MIN = "Max-Min";
 
     public static final String JIQ = "JoinIdleQueue";
 

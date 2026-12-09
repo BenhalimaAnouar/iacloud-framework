@@ -88,6 +88,6 @@ public class MaxMinBroker implements VmSelectionPolicy {
 
   @Override
   public String toString() {
-    return "Max Min ";
+    return "Max-Min";
   }
 }

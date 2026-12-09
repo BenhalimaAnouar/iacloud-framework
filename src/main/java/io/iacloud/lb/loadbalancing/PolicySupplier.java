@@ -5,6 +5,7 @@
 package io.iacloud.lb.loadbalancing;
 
 import io.iacloud.lb.controller.VmSelectionPolicy;
+import io.iacloud.lb.factory.PolicyOptions;
 
 
 /**
@@ -31,5 +32,5 @@ public interface PolicySupplier {
      *
      * @return a new policy instance
      */
-    VmSelectionPolicy create();
+      VmSelectionPolicy create(PolicyOptions options);
 }
