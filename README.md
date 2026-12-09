@@ -1,385 +1,405 @@
-# Adaptive Load Balancing Strategies in CloudSim Plus
+# IA-Cloud Adaptive Load Balancing Framework
 
-## 📌 Overview
+![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+![Java](https://img.shields.io/badge/Java-21%2B-orange)
+![CloudSim Plus](https://img.shields.io/badge/CloudSim%20Plus-9.x-green)
+![Version](https://img.shields.io/badge/Version-1.0.x-blue)
+![API](https://img.shields.io/badge/API-Key%20Authentication-blue)
 
-This project implements new  **adaptive load balancing strategies** in a cloud 
-computing environment using CloudSim Plus based on machine learning .
-Unlike static approaches, the proposed solution dynamically adjusts task scheduling decisions based on:
+**Intelligent, QoS-aware load-balancing policy selection for CloudSim Plus simulations.**
 
-* Key metrics such as response-time, tolerance and scalability.
-* User needs.
-* Runtime conditions
+IA-Cloud is a Java-based research framework that integrates [CloudSim Plus](https://cloudsimplus.org/) with an external IA-Cloud prediction service. It selects a load-balancing policy from QoS requirements and, when supported by the prediction endpoint, a user-defined list of eligible algorithms. The `AdaptiveBroker` can monitor simulation metrics and change its active VM-selection policy during simulation execution.
 
-The solution provide an autonomous selction of load balancing based on IA.
----
+> **Scope:** A change of VM-selection policy affects subsequent VM mappings. It does **not** automatically migrate Cloudlets that are already queued or executing on a VM. Queue migration and progress-preserving migration require separate scheduler-level implementations.
 
-## 🎯 Objectives
+**Repository:** https://github.com/BenhalimaAnouar/iacloud-framework  
+**Hosted prediction platform:** https://iacloudac.ma
 
-* Design and implement **adaptive scheduling algorithms**
-* User-Oriented Optimization Objectives.
-* Dynamic Strategy Selection via **machine learning**
-* Aggregate and integration of Multiple Load Balancing Policies. We unify several well-known load balancing algorithms.
-* Automomous Cloud computing
+## Objectives
 
----
+- Explore intelligent selection of cloud load-balancing algorithms using QoS requirements.
+- Allow administrators to constrain which algorithms are eligible for selection.
+- Integrate multiple load-balancing policies through a common Java interface.
+- Monitor simulation performance and investigate policy adaptation under changing conditions.
+- Support reproducible CloudSim Plus experiments and extensible policy registration.
 
-## 🧠 Key Concepts
+## Features
 
-### 🔹 Adaptive Load Balancing
+- CloudSim Plus integration using a custom `AdaptiveBroker`.
+- REST API communication with the IA-Cloud prediction service.
+- API-key authentication using the `X-API-Key` request header.
+- Nine configurable QoS criteria, sent as named `yes`/`no` JSON fields.
+- Optional `allowed_algorithms` list for backend endpoints that support constrained prediction.
+- Policy implementations registered through `LoadBalancerFactory`.
+- Monitoring of response time, throughput, CPU utilization and tolerance-related metrics.
+- `CustomCloudlet` policy attribution and `CustomCloudletsTableBuilder` results reporting.
+- Manual selection mode for controlled experiments, without automatic API-driven selection.
 
-Adaptive load balancing dynamically redistributes workloads across VMs based on real-time metrics such as:
+**Limitations:** Real Cloudlet migration, guaranteed optimization, and global batch-level Min-Min/Max-Min scheduling should not be inferred from per-Cloudlet VM mapping alone. Report the exact policy implementation and workload in research experiments.
 
-* CPU utilization
-* Queue length
-* Execution time
-
----
-## ⚙️ Features
-
-* ✅ Adaptive load balancing algorithm implementation
-* ✅ AI-Driven Load balancing
-* ✅ Auto selection of load balancing based on user preferences
-* ✅ Real-time decision-making based on system state
-* ✅ Metrics Collecor
-
----
-
-## 🏗️ System Architecture
+## Architecture
 
 ```text
-+--------------------------------------------------+
-|                Interface Layer                   |
-|  (REST API, Config Files, HTTP Module)           |
-+------------------------+-------------------------+
-                         |
-+------------------------v-------------------------+
-|              Application Layer                  |
-|  Use Cases / Orchestrators                      |
-|  - RunSimulationUseCase                         |
-|  - SelectLoadBalancingStrategy                  |
-|  - CollectMetrics                              |
-+------------------------+-------------------------+
-                         |
-+------------------------v-------------------------+
-|               Domain Layer (CORE)               |
-|  Business Logic (PURE, no frameworks)           |
-|                                                |
-|  - AdaptiveBroker              |
-|  - LoadBalancingStrategy (interface)            |
-|  - RoundRobinStrategy                          |
-|  - WeightedRRStrategy                          |
-|  - ACO Strategy
-   - List of strategies.                                |
-|  - Models                               |
-+------------------------+-------------------------+
-                         |
-+------------------------v-------------------------+
-|            Infrastructure Layer                |
-|  External Tools / Frameworks                   |
-|                                                |
-|  - CloudSim Plus (simulation engine)           |
-|  - Logging                                     |
-+------------------------------------------------+
+Developer / Researcher
+        |
+        v
+config.properties (QoS, optional candidates, thresholds, API key)
+        |
+        v
+IA-Cloud Java framework
+  +--------------------+
+  | IaCloudApi          | --- HTTPS POST / JSON / X-API-Key ---> Laravel API
+  |                    |                                  (authentication)
+  +--------------------+                                         |
+        |                                                        v
+        |                                               Prediction service
+        |                                                        |
+        | <----------------------------- selected algorithm -----+
+        v
+  +--------------------+
+  | AdaptiveBroker     | -- selects a registered VmSelectionPolicy
+  | QoS monitoring     | -- updates active policy when appropriate
+  +--------------------+
+        |
+        v
+CloudSim Plus: Datacenters -> Hosts -> VMs -> Cloudlets
+        |
+        v
+CustomCloudletsTableBuilder / simulation metrics
 ```
 
----
+## Requirements
 
-## 🚀 Getting Started
+- **JDK 21 or later**, subject to the Java release configured in the project's `pom.xml`.
+- **Apache Maven**.
+- **CloudSim Plus 9.x**, using the exact dependency version pinned in `pom.xml`.
+- An IA-Cloud prediction API endpoint and a valid API key for automatic prediction mode.
 
-### Prerequisites
+> Check the checked-in `pom.xml` before building. The Maven compiler release, installed JDK, and CloudSim Plus artifact version must be compatible; snapshot dependencies may require additional repository configuration.
 
-* Java 11+
-* Maven
-* CloudSim Plus
-
-### Installation
+## Installation
 
 ```bash
-git clone https://github.com/BenhalimaAnouar/IaLoadBalancig.git
-cd IaLoadBalancig
-mvn clean install
+git clone https://github.com/BenhalimaAnouar/iacloud-framework.git
+cd iacloud-framework
+mvn clean verify
 ```
 
-### Run Simulation
+The project source currently uses the Java package root `io.iacloud.lb`. In NetBeans, open the Maven project and run `io.iacloud.lb.Test`. Alternatively, if the Maven Exec plugin is configured for your project, run:
 
 ```bash
-mvn exec:java
-```
-or run the Test java main File
-
----
-
-## 🧪 Core Implementation
-
-The adaptive scheduling logic is implemented by extending the default broker:
-
-```java
-public class AdaptiveBroker extends DatacenterBrokerSimple {
-
-    @Override
-    protected void scheduleTaskstoVms() {
-        // Example adaptive logic:
-        // - Monitor VM load
-        // - Select least-loaded VM
-        // - Dynamically assign cloudlets
-    }
-}
+mvn exec:java -Dexec.mainClass=io.iacloud.lb.Test
 ```
 
----
+## Configuration
 
+The Java client reads **`config.properties`** from the working directory. Create it locally, for example by copying a safe `config.properties.example` file. **Do not commit `config.properties` when it contains credentials.**
 
+```properties
+# Standard prediction endpoint
+api=https://iacloudac.ma/api/predict
 
-# Step-by-Step Explanation of Adaptive Broker Initialization
+# Use a separate endpoint only if the backend provides one
+customized_api=
 
-This example demonstrates how to initialize a CloudSim Plus simulation and create an adaptive broker with automatic load balancing selection.
+# Authentication: the value recognized by Laravel's X-API-Key middleware
+api_key=REPLACE_WITH_YOUR_API_KEY
 
----
+# Optional constrained prediction
+use_allowed_algorithms=no
+allowed_algorithms=RR,DynamicRR,Min-Min
 
-## Example Code
+# QoS criteria (configuration names retained for compatibility)
+Performance=yes
+Throughtput=yes
+Overhead=yes
+Tolerant=no
+MigrationTime=yes
+ResponseTime=no
+RessourceUtilization=yes
+Scalability=yes
+PowerSaving=no
 
-```java
-// 1. Initialize simulation
-var simulation = new CloudSimPlus();
-
-// 2. Create Adaptive Broker
-var broker = new AdaptiveBroker(simulation, null);
+# Adaptive monitoring thresholds
+throughputMax=0.00002
+responseTimeMAX=0.4
+ressourceCpuMax=80
+toleranceMax=2
+deadline=1000
+tolerance=100
+timeMax=10000
 ```
 
----
+**Compatibility note:** `Throughtput` and `RessourceUtilization` are spelled this way in the current Java configuration parser. Changing their spelling requires updating that parser. The Java client converts them to correctly named backend JSON fields (`throughput`, `resource_utilization`).
 
-## Step-by-Step Explanation
+### Configuration options
 
-### 1. Initialize the Simulation
+| Property | Meaning |
+| --- | --- |
+| `api` | Default prediction endpoint. |
+| `customized_api` | Optional endpoint for constrained prediction, if implemented by the backend. |
+| `api_key` | Confidential API bearer key sent in `X-API-Key`. |
+| `use_allowed_algorithms` | Enables candidate-algorithm filtering (`yes`/`no`). |
+| `allowed_algorithms` | Comma-separated registered algorithm identifiers. |
+| `Performance` | Performance preference. |
+| `Throughtput` | Throughput preference. |
+| `Overhead` | Overhead preference. |
+| `Tolerant` | Fault-tolerance preference. |
+| `MigrationTime` | Migration-time preference. |
+| `ResponseTime` | Response-time preference. |
+| `RessourceUtilization` | Resource-utilization preference. |
+| `Scalability` | Scalability preference. |
+| `PowerSaving` | Energy-saving preference. |
+| `throughputMax`, `responseTimeMAX`, `ressourceCpuMax`, `toleranceMax` | Thresholds used by the current broker implementation. |
+| `deadline`, `tolerance`, `timeMax` | Deadline/tolerance and additional time-related settings; verify active usage in source. |
 
-```java
-var simulation = new CloudSimPlus();
+All nine QoS preferences accept `yes` or `no`. Their meaning is a requested algorithm characteristic, **not** a guarantee that a selected algorithm will achieve a given runtime metric.
+
+### Standard prediction request
+
+The Java client translates its nine internal binary metrics into the JSON format accepted by the current Laravel prediction endpoint:
+
+```http
+POST /api/predict HTTP/1.1
+Host: iacloudac.ma
+Content-Type: application/json
+Accept: application/json
+X-API-Key: YOUR_API_KEY
 ```
-
-This line creates the CloudSim Plus simulation environment.
-
-The simulation environment is responsible for managing:
-
-- Datacenters
-- Virtual Machines (VMs)
-- Cloudlets (Tasks)
-- Scheduling and execution events
-
-All cloud computing components will run inside this simulation.
-
----
-
-### 2. Create the Adaptive Broker
-
-```java
-var broker = new AdaptiveBroker(simulation, null);
-```
-
-The `AdaptiveBroker` manages:
-
-- Task scheduling
-- VM allocation
-- Load balancing decisions
-
----
-
-## Meaning of the `null` Parameter
-
-The second parameter of the constructor is:
-
-```java
-null
-```
-
-This means:
-
-- No load balancing algorithm is manually specified.
-- The broker will automatically choose the load balancing strategy.
-- The adaptive mechanism dynamically selects the best algorithm depending on:
-  - users needs
-  - key metrics
-  - Performance conditions
-
----
-
-## Example of Manual Selection
-
-Instead of `null`, you could manually provide a specific load balancing algorithm:
-
-```java
-var broker = new AdaptiveBroker(
-    simulation,
-    new RoundRobinLoadBalancer()
-);
-```
-
-In this case:
-
-- The broker will always use the Round Robin algorithm.
-- No automatic selection will occur.
-
----
-
-## Summary
-
-Using:
-
-```java
-var broker = new AdaptiveBroker(simulation, null);
-```
-
-means that the adaptive broker will automatically determine and apply the most suitable load balancing strategy during the simulation execution.
-
-
-
-## 📊 Example Test
-```java
-import org.cloudsimplus.core.CloudSimPlus;
-import org.cloudsimplus.datacenters.DatacenterSimple;
-import org.cloudsimplus.hosts.HostSimple;
-import org.cloudsimplus.resources.PeSimple;
-import org.cloudsimplus.vms.VmSimple;
-import org.cloudsimplus.cloudlets.Cloudlet;
-import org.cloudsimplus.utilizationmodels.UtilizationModelDynamic;
-
-import java.util.List;
-
-public class SimulationExample {
-
-    public static void main(String[] args) throws Exception {
-
-        // 1. Initialize simulation
-        var simulation = new CloudSimPlus();
-
-        // 2. Create Adaptive Broker
-        var broker = new AdaptiveBroker(simulation, null);
-
-        // 3. Create Hosts
-        long ram = 10000;     // MB
-        long bw = 10000;      // Mbps
-        long storage = 100000; // MB
-
-        var host0 = new HostSimple(ram, bw, storage, List.of(new PeSimple(10000)));
-        var host1 = new HostSimple(ram, bw, storage, List.of(new PeSimple(10000)));
-
-        // 4. Create Datacenters
-        var dc0 = new DatacenterSimple(simulation, List.of(host0));
-        var dc1 = new DatacenterSimple(simulation, List.of(host1));
-
-        // 5. Create VMs
-        var vm0 = new VmSimple(1000, 1);
-        vm0.setRam(1000).setBw(1000).setSize(1000);
-
-        var vm1 = new VmSimple(1000, 1);
-        vm1.setRam(1000).setBw(1000).setSize(1000);
-
-        // 6. Create Cloudlets
-        var utilizationModel = new UtilizationModelDynamic(0.5);
-
-        var cloudlet0 = new CustomCloudlet(100000, 1);
-        var cloudlet1 = new CustomCloudlet(200000, 1);
-        var cloudlet2 = new CustomCloudlet(300000, 1);
-
-        var cloudletList = List.of(cloudlet0, cloudlet1, cloudlet2);
-
-        // 7. Submit to Broker
-        broker.submitVmList(List.of(vm0, vm1));
-        broker.submitCloudletList(cloudletList);
-
-        // 8. Start Simulation
-        simulation.start();
-
-        // 9. Print Results
-        new CustomCloudletsTableBuilder(broker.getCloudletFinishedList())
-                .build();
-    }
-}
-```
----
-## 🧪 File configuration
-The adaptive load balancing sets up a file config named conf.properties. This file initializes the load balancing config based on the key criteria of the cloud users, including desired metrics such as resource utilization, throughput, and response time. Therefore, it includes the threshold for each metric to define its state, as illustrated in the example. Additionally, it has an endpoint that predicts the optimized load balancing, as we will explain in the next section.
-
-## 🧪 API Model
-
-This framework uses an API to synchronize and select the appropriate load-balancing method.  
-The API backend leverages machine learning techniques to predict the most suitable load-balancing algorithm.
-
-The API endpoint response should follow this format:
-
-- `success`
-- `message` (predicted load-balancing method)
-
-You can define your API endpoint in the configuration file while respecting the expected response structure containing the following two fields:
 
 ```json
 {
-  "success": true,
-  "message": "RoundRobin"
+  "performance": "yes",
+  "throughput": "yes",
+  "overhead": "yes",
+  "tolerant": "no",
+  "migration_time": "yes",
+  "response_time": "no",
+  "resource_utilization": "yes",
+  "scalability": "yes",
+  "power_saving": "no"
 }
 ```
 
-## 📊 Evaluation Metrics
+The broker expects an API response containing a successful prediction and a registered algorithm identifier (for example, a JSON object with `success` and `result`). Confirm that the deployed Laravel controller returns the expected fields.
 
-The system evaluates performance using:
+### Customized prediction mode
 
-* **Makespan** (total execution time)
-* **Average response time**
-* **VM utilization**
-* **Throughput**
-* **scalability**
-* **Fault-tolerance**
-* **scalability**
-* **Security**
-* **Performance**
+Set `use_allowed_algorithms=yes` only when the selected backend route accepts an `allowed_algorithms` array. The request then includes the nine QoS fields plus, for example:
 
----
-
-## 🔬 Research Contributions
-
-* Proposes a **dynamic adaptive load balancing strategy**
-* Demonstrates improved performance over traditional methods
-* Provides a **scalable multi-user simulation model**
-* Suitable for integration with **AI-based scheduling techniques**
-
----
-
-## 🔮 Future Work
-
-* enhancement with machine learning models for predictive scheduling
-* Graphical User Interface (GUI)
-* Deployment on real cloud platforms (e.g., OCI)
-
----
-
-## 📁 Project Structure
-
-```text
-src/
- ├── loadbalancing/       # Adaptive broker implementation
- ├── conf.properties/     # File configuration
- └── cloudsimplus/        # CloudSim Plus dependcies
+```json
+"allowed_algorithms": ["RR", "DynamicRR", "Min-Min"]
 ```
 
----
+The list is used to constrain candidate algorithms; it does not install or register policy classes automatically. Available algorithms must be registered in `LoadBalancerFactory`. The current client may exclude previously predicted algorithms during an adaptive run; ensure enough candidates remain for the backend's classification requirements.
 
-## 🤝 Contributing
+**Do not assume** the standard `/api/predict` route supports `allowed_algorithms` until the Laravel controller confirms that behavior.
 
-Contributions are welcome for:
+## API authentication and security
 
-* New scheduling strategies
-* Optimization techniques
-* Experimental scenarios
+The Java client sends the configured API key as:
 
----
+```java
+.header("X-API-Key", LoadBalancingPolicy.API_KEY)
+```
 
-## 📜 License
+The Laravel middleware previously used with this project queries the `public_key` database column. **If that value grants access by itself, treat it as a secret bearer token even though the column is named `public_key`.** Do not publish it, display it in logs, or commit it to Git.
 
-MIT License
+Recommended controls:
 
----
+1. Require HTTPS in production.
+2. Revoke and replace any API key that was committed or shared publicly.
+3. Keep `config.properties` out of Git; publish only a placeholder example.
+4. Avoid `config.printAll()` and any request-header logging that prints credentials.
+5. Have Laravel reject missing, invalid, revoked or expired keys and enforce usage limits.
+6. If the domain is protected by Cloudflare, arrange machine-to-machine API access with the hosting administrator. Java-side authentication alone does not bypass an interactive Cloudflare challenge.
 
-## 👤 Author
+Example `.gitignore` entries:
 
-Anouar Ben Halima – PhD Student in Cloud Computing & Artificial Intelligence
+```gitignore
+/config.properties
+.env
+.env.*
+!.env.example
+target/
+nbproject/private/
+*.log
+```
 
----
+## Adaptive broker usage
+
+### Automatic API-driven policy selection
+
+```java
+import io.iacloud.lb.controller.AdaptiveBroker;
+import org.cloudsimplus.core.CloudSimPlus;
+
+CloudSimPlus simulation = new CloudSimPlus();
+AdaptiveBroker broker = new AdaptiveBroker(simulation, null);
+```
+
+Passing `null` instructs the broker to initialize its policy through the IA-Cloud prediction API, using the configured QoS requirements. In the shared implementation, this mode also registers the broker's runtime QoS-monitoring listener.
+
+### Manual policy selection
+
+```java
+import io.iacloud.lb.controller.RoundRobinBroker;
+
+AdaptiveBroker broker = new AdaptiveBroker(
+    simulation,
+    new RoundRobinBroker()
+);
+```
+
+Passing an explicit policy bypasses the API-driven initialization branch and is useful for fixed-policy baselines or controlled experiments.
+
+### Minimal simulation example
+
+This example reuses the current project classes. A Host is added to only one Datacenter, and `List<Pe>` is used for the `HostSimple` constructor.
+
+```java
+package io.iacloud.lb;
+
+import io.iacloud.lb.controller.AdaptiveBroker;
+import io.iacloud.lb.controller.RoundRobinBroker;
+import io.iacloud.lb.display.CustomCloudlet;
+import io.iacloud.lb.display.CustomCloudletsTableBuilder;
+import java.util.ArrayList;
+import java.util.List;
+import org.cloudsimplus.core.CloudSimPlus;
+import org.cloudsimplus.datacenters.DatacenterSimple;
+import org.cloudsimplus.hosts.HostSimple;
+import org.cloudsimplus.resources.Pe;
+import org.cloudsimplus.resources.PeSimple;
+import org.cloudsimplus.vms.VmSimple;
+
+public class Test {
+    public static void main(String[] args) throws Exception {
+        var simulation = new CloudSimPlus();
+        List<Pe> pes = new ArrayList<>();
+        pes.add(new PeSimple(10000));
+        pes.add(new PeSimple(10000));
+
+        var host = new HostSimple(16384, 10000, 100000, pes);
+        new DatacenterSimple(simulation, List.of(host));
+
+        var broker = new AdaptiveBroker(simulation, new RoundRobinBroker());
+        var vm0 = new VmSimple(1000, 1);
+        var vm1 = new VmSimple(1000, 1);
+        vm0.setRam(1024).setBw(1000).setSize(1000);
+        vm1.setRam(1024).setBw(1000).setSize(1000);
+
+        broker.submitVmList(List.of(vm0, vm1));
+        broker.submitCloudletList(List.of(
+            new CustomCloudlet(10000, 1),
+            new CustomCloudlet(20000, 1),
+            new CustomCloudlet(30000, 1)
+        ));
+
+        simulation.start();
+        new CustomCloudletsTableBuilder(
+            broker.getCloudletFinishedList()
+        ).build();
+    }
+}
+```
+
+For automatic prediction, change the broker constructor's second argument to `null`, provide a valid API key, and confirm that the endpoint returns an algorithm registered in the framework.
+
+## Cloudlet states and policy switching
+
+The broker can inspect Cloudlet states such as `INSTANTIATED`, `READY`, `QUEUED`, `INEXEC`, `PAUSED`, and `SUCCESS`. The current policy-switching interface changes which policy is used for **future VM mappings**.
+
+| State | Safe behavior currently described |
+| --- | --- |
+| New/unmapped Cloudlets | Map using the currently active policy. |
+| Already queued Cloudlets | Do not resubmit; moving tasks requires scheduler-level queue migration. |
+| Running Cloudlets | Continue current execution unless a separate progress-preserving migration is implemented. |
+| Finished Cloudlets | Preserve historical result and policy attribution. |
+
+A Cloudlet's policy label should be recorded when it is actually mapped or migrated, not overwritten merely because the active policy changed.
+
+### Experimental scenarios
+
+- **Fixed-policy baseline:** One algorithm for the entire workload.
+- **Sequential policy switching:** Different new Cloudlet batches receive different policies during one simulation.
+- **QoS-driven future mappings:** A metric threshold triggers another prediction; subsequent mappings use the updated policy.
+- **Queued/running migration:** Future extension, not a verified implemented capability in this README.
+
+## Metrics and reproducibility
+
+The current broker computes or reports metrics including average response time, waiting time, turnaround time, throughput, makespan, CPU utilization and deadline/tolerance-related indicators.
+
+For research experiments, report:
+
+- Exact framework commit and CloudSim Plus version.
+- Number and configuration of Datacenters, Hosts and VMs.
+- Cloudlet counts, lengths, PE requirements and arrival/submission patterns.
+- The full candidate policy set and how each policy is implemented.
+- QoS inputs, monitoring thresholds and policy-change trigger events.
+- Random seeds, repetitions, workloads and statistical summaries.
+- Whether Cloudlets were **newly mapped** or actually **migrated**.
+
+Run a small correctness test before stress tests (for example, 10 Cloudlets, then 1,000, then 3,000). Ensure that all tasks complete once, policy labels remain accurate, and simulation metrics are based on valid timestamps.
+
+## Project structure
+
+The principal packages and classes referenced in the current framework are:
+
+```text
+src/main/java/io/iacloud/lb/
+  Test.java
+  connection/
+    IaCloudApi.java
+  controller/
+    AdaptiveBroker.java
+    VmSelectionPolicy.java
+    RoundRobinBroker.java
+    MinMinBroker.java
+  display/
+    CustomCloudlet.java
+    CustomCloudletsTableBuilder.java
+  factory/
+    ConfigManager.java
+    LoadBalancerFactory.java
+    LoadBalancingPolicy.java
+```
+
+This is a **conceptual subset**, not an exhaustive file listing. Additional policies and support classes may be present in the repository.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| HTTP 401 | `X-API-Key` missing or unrecognized by Laravel middleware. |
+| HTTP 403 | API key disabled/expired, application access denied, or upstream security challenge. |
+| HTML instead of JSON | Check whether Cloudflare or another proxy intercepted the request. |
+| Unexpected JSON response | Confirm field names and backend response contract (`success`, `result`). |
+| Unsupported algorithm | Ensure the returned algorithm is registered in `LoadBalancerFactory`. |
+| No suitable VM | Check PE, RAM, storage, bandwidth, and Host allocations. |
+| Duplicated Cloudlets | Do not resubmit already running or submitted Cloudlets. |
+| Incorrect policy labels | Set the label when VM mapping succeeds; do not relabel prior work. |
+
+## Contributing
+
+Contributions are welcome for new policies, improved metrics, automated tests, documentation, realistic workloads, policy registry integration and verified task-migration support. Please include reproducible experiments and describe whether a policy is a full published algorithm or a simplified VM-selection variant.
+
+## License and hosted service
+
+The original README identifies the **Java framework** as released under the **Apache License 2.0**. Check that the repository includes the matching `LICENSE` file and that the statement reflects the intended distribution terms. Apache 2.0 allows commercial use of the licensed framework.
+
+The **hosted IA-Cloud prediction service** at https://iacloudac.ma is a separate service and is **not** part of this repository. Access requires an API key, and the platform may impose its own academic/non-commercial access and commercial subscription terms. Such hosted-service terms do not override the Apache 2.0 permissions granted for the Java code.
+
+For hosted-service access or commercial-service inquiries, consult https://iacloudac.ma or contact **benhalimaanouar@gmail.com**.
+
+## Author
+
+**Anouar Ben Halima**  
+IA-Cloud Adaptive Load Balancing Framework
+
+## Future work
+
+- Ontology-supported enrichment of algorithm/QoS profiles.
+- Graphical interface for selecting eligible algorithms and configuring QoS requirements.
+- Verified batch-level scheduling and queue/running Cloudlet migration.
+- Additional workload evaluation and real-infrastructure integration.
