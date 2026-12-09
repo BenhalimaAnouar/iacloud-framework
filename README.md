@@ -1,6 +1,13 @@
 # IA-Cloud Adaptive Load Balancing Framework
 
 ![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
+![Java](https://img.shields.io/badge/Java-21+-orange)
+![CloudSim Plus](https://img.shields.io/badge/CloudSim%20Plus-9.x-green)
+![Version](https://img.shields.io/badge/Version-1.0.0-blue)
+![Academic API](https://img.shields.io/badge/Hosted%20API-Free%20for%20Academic%20Use-success)
+# Adaptive Load Balancing Strategies in CloudSim Plus
+
+![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)
 ![Java](https://img.shields.io/badge/Java-21%2B-orange)
 ![CloudSim Plus](https://img.shields.io/badge/CloudSim%20Plus-9.x-green)
 ![Version](https://img.shields.io/badge/Version-1.0.x-blue)
@@ -325,10 +332,177 @@ A Cloudlet's policy label should be recorded when it is actually mapped or migra
 - **Sequential policy switching:** Different new Cloudlet batches receive different policies during one simulation.
 - **QoS-driven future mappings:** A metric threshold triggers another prediction; subsequent mappings use the updated policy.
 - **Queued/running migration:** Future extension, not a verified implemented capability in this README.
+---
+## 🧪 IA-Cloud Configuration
+
+The `iacloud.properties` file controls the behavior of the IA-Cloud Adaptive Load Balancing Framework.
+
+The framework automatically loads this configuration at startup and uses it to:
+
+- Authenticate with the IA-Cloud Prediction API.
+- Configure the initial QoS requirements.
+- Define adaptive load balancing thresholds.
+- Monitor the cloud environment during simulation.
+
+---
+
+### Example Configuration
+
+```properties
+############################################################
+# IA-Cloud Prediction API
+############################################################
+
+api=https://iacloudac.ma/api/predictLb
+api_key=YOUR-API-KEY
+
+############################################################
+# Initial QoS Requirements
+############################################################
+
+Performance=yes
+Throughtput=no
+Overhead=yes
+Tolerant=yes
+MigrationTime=yes
+ResponseTime=yes
+RessourceUtilization=no
+Scalability=yes
+PowerSaving=no
+
+############################################################
+# Adaptive Monitoring Parameters
+############################################################
+
+toleranceMax=2
+deadline=1000
+tolerance=100
+timeMax=10000
+throughputMax=0.00002
+responseTimeMAX=0.4
+ressourceCpuMax=80
+```
+
+---
+
+### Configuration Parameters
+
+### Prediction API
+
+| Property | Description |
+|-----------|-------------|
+| `api` | IA-Cloud Prediction API endpoint. |
+| `api_key` | API Key generated from the IA-Cloud Developer Dashboard. |
+
+---
+
+#### QoS Requirements
+
+These parameters represent the user's desired Quality of Service (QoS). The framework sends them to the IA-Cloud Prediction API before starting the simulation.
+
+Possible values:
+
+- `yes`
+- `no`
+
+| Property | Description |
+|-----------|-------------|
+| `Performance` | High overall system performance. |
+| `Throughtput` | Maximize throughput. |
+| `Overhead` | Minimize load balancing overhead. |
+| `Tolerant` | Increase fault tolerance. |
+| `MigrationTime` | Reduce virtual machine migration time. |
+| `ResponseTime` | Minimize response time. |
+| `RessourceUtilization` | Improve resource utilization. |
+| `Scalability` | Support scalable cloud infrastructures. |
+| `PowerSaving` | Optimize energy consumption. |
+
+Example:
+
+```properties
+Performance=yes
+Throughtput=no
+Overhead=yes
+Tolerant=yes
+MigrationTime=yes
+ResponseTime=yes
+RessourceUtilization=no
+Scalability=yes
+PowerSaving=no
+```
+
+## Adaptive Monitoring
+
+After the initial prediction, the framework continuously monitors the cloud environment.
+
+If one or more thresholds are exceeded, IA-Cloud automatically requests a new prediction and dynamically changes the load balancing algorithm.
+
+| Property | Description |
+|-----------|-------------|
+| `toleranceMax` | Maximum number of tolerated violations before adaptation. |
+| `deadline` | Maximum acceptable task deadline (milliseconds). |
+| `tolerance` | Allowed execution tolerance. |
+| `timeMax` | Maximum execution time. |
+| `throughputMax` | Throughput threshold used for adaptation. |
+| `responseTimeMAX` | Maximum acceptable response time (seconds). |
+| `ressourceCpuMax` | Maximum CPU utilization (%) before adaptation. |
+
+---
+
+## Adaptive Workflow
+
+```text
+Load Configuration
+        │
+        ▼
+Read QoS Requirements
+        │
+        ▼
+Authenticate using API Key
+        │
+        ▼
+Call IA-Cloud Prediction API
+        │
+        ▼
+Receive Best Load Balancing Algorithm
+        │
+        ▼
+Initialize AdaptiveBroker
+        │
+        ▼
+Start Cloud Simulation
+        │
+        ▼
+Monitor QoS Metrics
+        │
+        ▼
+Threshold Exceeded?
+        │
+     Yes ▼ No
+        │
+        ▼
+Request New Prediction
+        │
+        ▼
+Switch Load Balancing Algorithm
+```
+
+---
+
+# Security
+
+> **Important**
+
+The API Key uniquely identifies your application.
+
+Never expose your production API Key in public repositories.
+
+For production deployments, it is recommended to store sensitive credentials using environment variables or a secure secrets manager instead of committing them to version control.
 
 ## Metrics and reproducibility
 
-The current broker computes or reports metrics including average response time, waiting time, turnaround time, throughput, makespan, CPU utilization and deadline/tolerance-related indicators.
+
+## 🔬 Research Contributions
 
 For research experiments, report:
 
