@@ -62,13 +62,12 @@ import org.cloudsimplus.vms.Vm;
 
 public class AdaptiveBroker extends DatacenterBrokerSimple {
 
-    private boolean adaptiveEnabled;
-    private boolean adaptNewCloudlets;
-    private boolean adaptQueuedCloudlets;
-    private boolean adaptRunningCloudlets;
+  private boolean adaptiveEnabled;
+  private boolean adaptNewCloudlets;
+  private boolean adaptQueuedCloudlets;
+  private boolean adaptRunningCloudlets;
 
-    private double adaptationCooldown;
-
+  private double adaptationCooldown;
 
   /** The averge of host utilization. */
   private static double avgHostUtilization;
@@ -150,41 +149,30 @@ public class AdaptiveBroker extends DatacenterBrokerSimple {
     return datacenterUtilization;
   }
 
-/**
- * Loads user-configured adaptation preferences.
- *
- * @throws IOException if configuration cannot be loaded
- */
-private void loadAdaptationOptions() throws IOException {
+  /**
+   * Loads user-configured adaptation preferences.
+   *
+   * @throws IOException if configuration cannot be loaded
+   */
+  private void loadAdaptationOptions() throws IOException {
 
     ConfigManager config = new ConfigManager("config.properties");
 
-    adaptiveEnabled = config.getString(
-            "adaptive_enabled", "yes"
-    ).equalsIgnoreCase("yes");
+    adaptiveEnabled = config.getString("adaptive_enabled", "yes").equalsIgnoreCase("yes");
 
-    adaptNewCloudlets = config.getString(
-            "adapt_new_cloudlets", "yes"
-    ).equalsIgnoreCase("yes");
+    adaptNewCloudlets = config.getString("adapt_new_cloudlets", "yes").equalsIgnoreCase("yes");
 
-    adaptQueuedCloudlets = config.getString(
-            "adapt_queued_cloudlets", "no"
-    ).equalsIgnoreCase("yes");
+    adaptQueuedCloudlets = config.getString("adapt_queued_cloudlets", "no").equalsIgnoreCase("yes");
 
-    adaptRunningCloudlets = config.getString(
-            "adapt_running_cloudlets", "no"
-    ).equalsIgnoreCase("yes");
+    adaptRunningCloudlets =
+        config.getString("adapt_running_cloudlets", "no").equalsIgnoreCase("yes");
 
-    adaptationCooldown = config.getDouble(
-            "adaptation_cooldown", 100
-    );
+    adaptationCooldown = config.getDouble("adaptation_cooldown", 100);
 
     if (adaptationCooldown < 0) {
-        throw new IllegalArgumentException(
-                "adaptation_cooldown cannot be negative."
-        );
+      throw new IllegalArgumentException("adaptation_cooldown cannot be negative.");
     }
-}
+  }
 
   /**
    * Sets the average CPU utilization of the datacenter.
@@ -247,55 +235,48 @@ private void loadAdaptationOptions() throws IOException {
     RESPONSE_TIME_THRESHOLD = responseTime;
   }
 
-
-/**
- * Creates a VM selection policy from an IA-Cloud API response.
- *
- * @param response IA-Cloud JSON response
- * @return selected VM selection policy
- */
-private VmSelectionPolicy createPolicyFromResponse(JsonObject response) {
+  /**
+   * Creates a VM selection policy from an IA-Cloud API response.
+   *
+   * @param response IA-Cloud JSON response
+   * @return selected VM selection policy
+   */
+  private VmSelectionPolicy createPolicyFromResponse(JsonObject response) {
 
     if (response == null) {
-        throw new IaCloudException(
-                "No response received from IA-Cloud."
-        );
+      throw new IaCloudException("No response received from IA-Cloud.");
     }
 
     if (!response.has("success")) {
-        throw new IaCloudException(
-                "Invalid response received from IA-Cloud."
-        );
+      throw new IaCloudException("Invalid response received from IA-Cloud.");
     }
 
     if (!response.get("success").getAsBoolean()) {
 
-        String message = response.has("message")
-                ? response.get("message").getAsString()
-                : "Unknown IA-Cloud error.";
+      String message =
+          response.has("message")
+              ? response.get("message").getAsString()
+              : "Unknown IA-Cloud error.";
 
-        throw new IaCloudException(message);
+      throw new IaCloudException(message);
     }
 
     if (!response.has("result")) {
-        throw new IaCloudException(
-                "Prediction result not found."
-        );
+      throw new IaCloudException("Prediction result not found.");
     }
 
     String policyName = response.get("result").getAsString();
 
     if (!LoadBalancerFactory.exists(policyName)) {
-        throw new IaCloudException(
-                "Unsupported load balancing policy: " + policyName
-                        + ". Registered policies: "
-                        + LoadBalancerFactory.getRegisteredPolicyNames()
-        );
+      throw new IaCloudException(
+          "Unsupported load balancing policy: "
+              + policyName
+              + ". Registered policies: "
+              + LoadBalancerFactory.getRegisteredPolicyNames());
     }
 
     return LoadBalancerFactory.create(policyName);
-}
-
+  }
 
   /**
    * Constructs an {@code AdaptiveBroker} instance with a given simulation and an initial VM
@@ -336,64 +317,45 @@ private VmSelectionPolicy createPolicyFromResponse(JsonObject response) {
       IaCloudApi.init();
       JsonObject response = IaCloudApi.getOptimizedAlgorithm();
 
+      if (response == null) {
+        throw new IaCloudException("No response received from IA-Cloud.");
+      }
 
+      if (!response.has("success")) {
+        throw new IaCloudException("Invalid response received from IA-Cloud.");
+      }
 
+      if (!response.get("success").getAsBoolean()) {
 
+        String message =
+            response.has("message")
+                ? response.get("message").getAsString()
+                : "Unknown IA-Cloud error.";
 
-        if (response == null) {
-            throw new IaCloudException(
-                    "No response received from IA-Cloud.");
-        }
+        throw new IaCloudException(message);
+      }
 
-        if (!response.has("success")) {
-            throw new IaCloudException(
-                    "Invalid response received from IA-Cloud.");
-        }
+      if (!response.has("result")) {
+        throw new IaCloudException("Prediction result not found.");
+      }
 
-        if (!response.get("success").getAsBoolean()) {
+      this.policy = createPolicyFromResponse(response);
 
-            String message = response.has("message")
-                    ? response.get("message").getAsString()
-                    : "Unknown IA-Cloud error.";
+      if (this.policy == null) {
 
-            throw new IaCloudException(message);
-        }
+        throw new IaCloudException("Unsupported load balancing algorithm.");
+      }
 
-        if (!response.has("result")) {
-            throw new IaCloudException(
-                    "Prediction result not found.");
-        }
-
-
-         this.policy = createPolicyFromResponse(response);
-
-        if (this.policy == null) {
-
-            throw new IaCloudException(
-                    "Unsupported load balancing algorithm.");
-
-        }
-
-
-
-
-
-
-
-       System.out.println(
-                  "Init Policy based on your configuration  :"
-                      + IaCloudApi.getOptimizedAlgorithm().get("result"));
-
-
+      System.out.println(
+          "Init Policy based on your configuration  :"
+              + IaCloudApi.getOptimizedAlgorithm().get("result"));
 
       try {
-
 
         ConfigManager ctx = new ConfigManager("config.properties");
 
         // timeThreshold = Integer.parseInt(ctx.getString("timeMax"));
         throughputThreshold = ctx.getDouble("throughputMax", -1);
-
 
         addMetricsCondition();
 
@@ -551,8 +513,6 @@ private VmSelectionPolicy createPolicyFromResponse(JsonObject response) {
 
     simulation.addOnClockTickListener(
         (info) -> {
-
-
           AdaptiveBroker.temp = IaCloudApi.getMetrics().clone();
           try {
             CalculMetrics();
@@ -575,12 +535,11 @@ private VmSelectionPolicy createPolicyFromResponse(JsonObject response) {
               FLAG_RESPONSE_TIME = 0;
             }
 
-
             if (TOLERANCE_THRESHOLD != 1
                 && TOLERANCE_THRESHOLD <= getTolerance(DEADLINE, TOLERANCE)
                 && FLAG_TOLERANCE == 0) {
               IaCloudApi.adjustMetrics(3);
-             // IaCloudApi.excludePredictedAlgorithm(IaCloudApi.getOptimizedAlgorithm().getAsString());
+              // IaCloudApi.excludePredictedAlgorithm(IaCloudApi.getOptimizedAlgorithm().getAsString());
               FLAG_TOLERANCE = 1;
 
             } else if (TOLERANCE_THRESHOLD > getThroughput()) {
@@ -602,32 +561,20 @@ private VmSelectionPolicy createPolicyFromResponse(JsonObject response) {
 
             if (adaptiveEnabled && !IaCloudApi.ifMetricsChanged(temp)) {
 
-
               IaCloudApi.init();
               JsonObject newResponse = IaCloudApi.getOptimizedAlgorithm();
               String newPolicyName = newResponse.get("result").getAsString();
 
+              if (isExclusionEnabled()
+                  && IaCloudApi.getActiveAllowedAlgorithms() > getMinimumClassifiers())
+                IaCloudApi.excludePredictedAlgorithm(newPolicyName);
 
-
-
-
-
-              if (isExclusionEnabled() && IaCloudApi.getActiveAllowedAlgorithms()  > getMinimumClassifiers())
-                    IaCloudApi.excludePredictedAlgorithm(newPolicyName);
-
-              VmSelectionPolicy newPolicy =
-              LoadBalancerFactory.create(newPolicyName);
-                    if (adaptNewCloudlets) {
-                  setPolicy(newPolicy);
+              VmSelectionPolicy newPolicy = LoadBalancerFactory.create(newPolicyName);
+              if (adaptNewCloudlets) {
+                setPolicy(newPolicy);
               }
 
               adaptUnfinishedCloudlets(newPolicy);
-
-
-
-
-
-
             }
           } catch (Exception ex) {
             // Logger.getLogger(AdaptiveBroker.class.getName()).log(Level.SEVERE, null, ex);
@@ -635,88 +582,67 @@ private VmSelectionPolicy createPolicyFromResponse(JsonObject response) {
         });
   }
 
-
-/**
- * Returns the minimum number of algorithms required
- * for customized classification.
- *
- * Default value: 2.
- *
- * @return minimum number of allowed algorithms
- */
-private int getMinimumClassifiers() {
+  /**
+   * Returns the minimum number of algorithms required for customized classification.
+   *
+   * <p>Default value: 2.
+   *
+   * @return minimum number of allowed algorithms
+   */
+  private int getMinimumClassifiers() {
 
     try {
-        ConfigManager config =
-                new ConfigManager(CONFIG_PATH);
+      ConfigManager config = new ConfigManager(CONFIG_PATH);
 
-        return Math.max(
-                2,
-                config.getInt("classifiers", 2)
-        );
+      return Math.max(2, config.getInt("classifiers", 2));
 
     } catch (IOException ex) {
 
-        System.err.println(
-                "Cannot read classifiers configuration: "
-                + ex.getMessage()
-        );
+      System.err.println("Cannot read classifiers configuration: " + ex.getMessage());
 
-        return 2;
+      return 2;
     }
-}
+  }
 
-/**
- * Checks whether previously predicted algorithms should be
- * excluded from subsequent IA-Cloud predictions.
- *
- * <p>The setting is read from config.properties:</p>
- *
- * <pre>
- * exclude=yes
- * </pre>
- *
- * @return true if exclusion is enabled, false otherwise
- */
-private boolean isExclusionEnabled() {
+  /**
+   * Checks whether previously predicted algorithms should be excluded from subsequent IA-Cloud
+   * predictions.
+   *
+   * <p>The setting is read from config.properties:
+   *
+   * <pre>
+   * exclude=yes
+   * </pre>
+   *
+   * @return true if exclusion is enabled, false otherwise
+   */
+  private boolean isExclusionEnabled() {
 
     try {
-        ConfigManager config =
-                new ConfigManager(CONFIG_PATH);
+      ConfigManager config = new ConfigManager(CONFIG_PATH);
 
-        String value = config.getString(
-                "exclude",
-                "no"
-        ).trim();
+      String value = config.getString("exclude", "no").trim();
 
-        return value.equalsIgnoreCase("yes")
-                || value.equalsIgnoreCase("true")
-                || value.equals("1");
+      return value.equalsIgnoreCase("yes") || value.equalsIgnoreCase("true") || value.equals("1");
 
     } catch (IOException ex) {
 
-        System.err.println(
-                "Cannot read exclusion configuration: "
-                + ex.getMessage()
-        );
+      System.err.println("Cannot read exclusion configuration: " + ex.getMessage());
 
-        return false;
+      return false;
     }
-}
+  }
 
-
-/**
- * Updates the active scheduling policy and identifies
- * unfinished Cloudlets requiring rescheduling.
- *
- * @param newPolicy newly predicted load-balancing policy
- */
-public void adaptUnfinishedCloudlets(VmSelectionPolicy newPolicy) {
+  /**
+   * Updates the active scheduling policy and identifies unfinished Cloudlets requiring
+   * rescheduling.
+   *
+   * @param newPolicy newly predicted load-balancing policy
+   */
+  public void adaptUnfinishedCloudlets(VmSelectionPolicy newPolicy) {
 
     if (newPolicy == null) {
-        throw new IllegalArgumentException(
-                "New policy cannot be null."
-        );
+      throw new IllegalArgumentException("New policy cannot be null.");
     }
 
     setPolicy(newPolicy);
@@ -724,65 +650,42 @@ public void adaptUnfinishedCloudlets(VmSelectionPolicy newPolicy) {
     String newPolicyName = newPolicy.toString();
 
     List<Cloudlet> unfinished =
-            getCloudletSubmittedList()
-                    .stream()
-                    .filter(c -> !c.isFinished())
-                    .distinct()
-                    .toList();
+        getCloudletSubmittedList().stream().filter(c -> !c.isFinished()).distinct().toList();
 
     System.out.printf(
-            "[%.2f] New policy: %s | Unfinished Cloudlets: %d%n",
-            getSimulation().clock(),
-            newPolicyName,
-            unfinished.size()
-    );
+        "[%.2f] New policy: %s | Unfinished Cloudlets: %d%n",
+        getSimulation().clock(), newPolicyName, unfinished.size());
 
     for (Cloudlet cloudlet : unfinished) {
 
-    if (cloudlet instanceof CustomCloudlet) {
+      if (cloudlet instanceof CustomCloudlet) {
 
+        ((CustomCloudlet) cloudlet).setPolicy(newPolicyName);
 
-                  ((CustomCloudlet) cloudlet).setPolicy(newPolicyName);
-
-
-                     System.out.printf(
-                "Cloudlet %d | Status: %s | Current VM: %s%n",
-                cloudlet.getId(),
-                cloudlet.getStatus(),
-                cloudlet.getVm() == Vm.NULL
-                        ? "None"
-                        : cloudlet.getVm().getId()
-        );
-
-
-
-
-                }
-
-
+        System.out.printf(
+            "Cloudlet %d | Status: %s | Current VM: %s%n",
+            cloudlet.getId(),
+            cloudlet.getStatus(),
+            cloudlet.getVm() == Vm.NULL ? "None" : cloudlet.getVm().getId());
+      }
     }
 
-    //submitCloudletList(unfinished);
+    // submitCloudletList(unfinished);
 
     // Running Cloudlets must be safely migrated or restarted
     // before recording a new execution policy.
     // Do not resubmit Cloudlets here.
-}
+  }
 
+  /**
+   * Finds unfinished Cloudlets that may require rescheduling after an IA-Cloud policy change.
+   *
+   * @return unfinished Cloudlets
+   */
+  public List<Cloudlet> getCloudletsForRescheduling() {
 
-/**
- * Finds unfinished Cloudlets that may require rescheduling
- * after an IA-Cloud policy change.
- *
- * @return unfinished Cloudlets
- */
-public List<Cloudlet> getCloudletsForRescheduling() {
-
-    return getCloudletSubmittedList()
-            .stream()
-            .filter(c -> !c.isFinished())
-            .toList();
-}
+    return getCloudletSubmittedList().stream().filter(c -> !c.isFinished()).toList();
+  }
 
   /**
    * public List<Cloudlet> getRunningCloudlets() { return getCloudletSubmittedList() .stream()
@@ -1047,7 +950,6 @@ public List<Cloudlet> getCloudletsForRescheduling() {
             + " at time "
             + getSimulation().clock());
   }
-
 
   public List<Cloudlet> resendFinishedCloudlets() {
     // Collect all Cloudlets that are not yet finished

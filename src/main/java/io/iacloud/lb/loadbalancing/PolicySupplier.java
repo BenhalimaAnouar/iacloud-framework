@@ -7,14 +7,11 @@ package io.iacloud.lb.loadbalancing;
 import io.iacloud.lb.controller.VmSelectionPolicy;
 import io.iacloud.lb.factory.PolicyOptions;
 
-
 /**
- * Functional interface used by {@link LoadBalancerFactory}
- * to create new instances of VM selection policies.
+ * Functional interface used by {@link LoadBalancerFactory} to create new instances of VM selection
+ * policies.
  *
- * <p>This allows the framework to register built-in policies and
- * user-defined policies dynamically.</p>
- *
+ * <p>This allows the framework to register built-in policies and user-defined policies dynamically.
  * Example:
  *
  * <pre>
@@ -27,10 +24,10 @@ import io.iacloud.lb.factory.PolicyOptions;
 @FunctionalInterface
 public interface PolicySupplier {
 
-    /**
-     * Creates a new VM selection policy instance.
-     *
-     * @return a new policy instance
-     */
-      VmSelectionPolicy create(PolicyOptions options);
+  /**
+   * Creates a new VM selection policy instance.
+   *
+   * @return a new policy instance
+   */
+  VmSelectionPolicy create(PolicyOptions options);
 }

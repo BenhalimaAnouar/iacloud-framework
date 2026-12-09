@@ -5,13 +5,11 @@
 package io.iacloud.lb.exception;
 
 /**
- *
  * @author Anouar Ben Halima
  */
 public class IaCloudException extends RuntimeException {
 
-    public IaCloudException(String message) {
-        super(message);
-    }
-
+  public IaCloudException(String message) {
+    super(message);
+  }
 }
