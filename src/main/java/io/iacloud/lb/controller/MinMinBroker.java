@@ -1,93 +1,116 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package io.iacloud.lb.controller;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.cloudsimplus.cloudlets.Cloudlet;
 import org.cloudsimplus.vms.Vm;
 
 /**
+ * Min-Min-inspired VM selection policy for IA-Cloud.
+ *
+ * <p>For each Cloudlet received from AdaptiveBroker, the policy selects the VM with the minimum
+ * estimated completion time.
+ *
+ * <p>This implementation is compatible with CloudSim Plus per-Cloudlet VM mapping. It does not
+ * reorder the entire waiting Cloudlet batch as the classical global Min-Min scheduling algorithm
+ * would.
+ *
  * @author Ben Halima Anouar
-* @version 1.0.0
+ * @version 1.0.1
  * @since 1.0
  */
 public class MinMinBroker implements VmSelectionPolicy {
 
+  /**
+   * Estimated available time for each VM.
+   *
+   * <p>Values represent predicted workload completion times relative to the current mapping
+   * sequence.
+   */
   private final Map<Vm, Double> vmAvailableTime = new HashMap<>();
-  private final Set<Cloudlet> assignedCloudlets = new HashSet<>();
 
+  /**
+   * Selects a VM for the specified Cloudlet.
+   *
+   * @param cloudlet Cloudlet to schedule
+   * @param vmList list of available VMs
+   * @return VM with the lowest estimated completion time
+   */
   @Override
   public Vm selectVmForCloudlet(Cloudlet cloudlet, List<Vm> vmList) {
-    // Initialize available times for all VMs
-    if (vmAvailableTime.isEmpty()) {
-      for (Vm vm : vmList) {
-        vmAvailableTime.put(vm, 0.0);
-      }
+
+    // Validate input.
+    if (cloudlet == null) {
+      throw new IllegalArgumentException("Cloudlet cannot be null.");
     }
 
-    // Cloudlets waiting for scheduling
-    List<Cloudlet> waitingCloudlets =
-        new ArrayList<>(cloudlet.getBroker().getCloudletWaitingList());
-    if (waitingCloudlets.isEmpty()) {
-      waitingCloudlets.add(cloudlet); // fallback
+    if (vmList == null || vmList.isEmpty()) {
+      return Vm.NULL;
     }
 
-    Cloudlet selectedCloudlet = null;
-    Vm selectedVm = null;
-    double globalMinTime = Double.MAX_VALUE;
+    Vm selectedVm = Vm.NULL;
 
-    for (Cloudlet c : waitingCloudlets) {
-      if (assignedCloudlets.contains(c)) {
+    double minimumCompletionTime = Double.MAX_VALUE;
+
+    // Evaluate completion time for the current Cloudlet.
+    for (Vm vm : vmList) {
+
+      if (vm == null || vm == Vm.NULL) {
         continue;
       }
 
-      double bestTime = Double.MAX_VALUE;
-      Vm bestVm = null;
-
-      for (Vm vm : vmList) {
-        double completion = estimateCompletionTime(c, vm);
-        if (completion < bestTime) {
-          bestTime = completion;
-          bestVm = vm;
-        }
+      if (vm.getMips() <= 0 || vm.getPesNumber() < cloudlet.getPesNumber()) {
+        continue;
       }
 
-      // For Min–Min, choose the overall *minimum* completion time
-      if (bestTime < globalMinTime) {
-        globalMinTime = bestTime;
-        selectedCloudlet = c;
-        selectedVm = bestVm;
+      double completionTime = estimateCompletionTime(cloudlet, vm);
+
+      if (completionTime < minimumCompletionTime) {
+
+        minimumCompletionTime = completionTime;
+
+        selectedVm = vm;
       }
     }
 
-    if (selectedVm == null) {
-      selectedVm = vmList.get(0); // fallback
+    if (selectedVm == Vm.NULL) {
+      return Vm.NULL;
     }
 
-    // Update VM availability and mark this cloudlet as assigned
-    double completion = estimateCompletionTime(selectedCloudlet, selectedVm);
-    vmAvailableTime.put(selectedVm, completion);
-    assignedCloudlets.add(selectedCloudlet);
+    // Update the estimated VM workload.
+    vmAvailableTime.put(selectedVm, minimumCompletionTime);
 
-    // Return the selected VM for the current cloudlet
+    System.out.printf(
+        "[Min-Min] Cloudlet %d -> VM %d | " + "Estimated completion: %.2f%n",
+        cloudlet.getId(), selectedVm.getId(), minimumCompletionTime);
+
     return selectedVm;
   }
 
+  /**
+   * Estimates the completion time of a Cloudlet on a VM.
+   *
+   * @param cloudlet Cloudlet to evaluate
+   * @param vm target VM
+   * @return estimated completion time
+   */
   private double estimateCompletionTime(Cloudlet cloudlet, Vm vm) {
+
     double availableTime = vmAvailableTime.getOrDefault(vm, 0.0);
-    double execTime = cloudlet.getLength() / vm.getMips();
-    return availableTime + execTime;
+
+    double executionTime = (double) cloudlet.getLength() / vm.getMips();
+
+    return availableTime + executionTime;
+  }
+
+  /** Clears internal workload estimates. Useful when starting a new experiment. */
+  public void reset() {
+    vmAvailableTime.clear();
   }
 
   @Override
   public String toString() {
-    return "Min Min ";
+    return "Min-Min";
   }
 }

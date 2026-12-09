@@ -6,14 +6,11 @@
 package io.iacloud.lb;
 
 /**
- *
  * @author Ben Halima Anouar
-* @version 1.0.0
+ * @version 1.0.0
  * @since 1.0
  */
 public class IaCloud {
 
-    public static void main(String[] args) {
-        System.out.println("Hello World!");
-    }
+  public static void main(String[] args) {}
 }

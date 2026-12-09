@@ -1,85 +1,143 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
-/*
-
-
-
- */
 package io.iacloud.lb.factory;
 
-import io.iacloud.lb.controller.RoundRobinBroker;
-import io.iacloud.lb.controller.AntColonyBroker;
-import io.iacloud.lb.controller.MinMinBroker;
-import io.iacloud.lb.controller.PALBBroker;
-import io.iacloud.lb.controller.HoneyBeeBroker;
-import io.iacloud.lb.controller.JoinIdleQueueBroker;
-import io.iacloud.lb.controller.MaxMinBroker;
-import io.iacloud.lb.controller.ActiveClusteringBroker;
-import io.iacloud.lb.controller.DynamicRR;
-import io.iacloud.lb.controller.WeightedRoundRobinBroker;
-import io.iacloud.lb.controller.VmSelectionPolicy;
-import java.io.IOException;
+import io.iacloud.lb.controller.*;
+import io.iacloud.lb.loadbalancing.PolicySupplier;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
 
+/** Factory and registry for IA-Cloud VM selection policies. */
+public final class LoadBalancerFactory {
 
-public class LoadBalancerFactory {
+  private static final Map<String, PolicySupplier> POLICIES = new HashMap<>();
 
-  public static VmSelectionPolicy getFactoryPolicy(int policy) {
-
-    switch (policy) {
-      case LoadBalancingPolicy.ROUND_ROBIN -> {
-        return new RoundRobinBroker();
-      }
-      case LoadBalancingPolicy.DYNAMIC_ROUND_ROBIN -> {
-        return new DynamicRR();
-      }
-      case LoadBalancingPolicy.MAX_MIN -> {
-        return new MaxMinBroker();
-      }
-      case LoadBalancingPolicy.MIN_MIN -> {
-        return new MinMinBroker();
-      }
-
-      case LoadBalancingPolicy.JOIN_IDLE_QUEUE -> {
-        return new JoinIdleQueueBroker();
-      }
-
-      case LoadBalancingPolicy.W_ROUND_ROBIN -> {
-        return new WeightedRoundRobinBroker(null);
-      }
-
-      case LoadBalancingPolicy.HONEYBEE -> {
-        return new HoneyBeeBroker(0);
-      }
-
-      case LoadBalancingPolicy.ANT_COLONY -> {
-        return new AntColonyBroker(0);
-      }
-
-      case LoadBalancingPolicy.ACTIVE_CLUSTERING -> {
-        return new ActiveClusteringBroker();
-      }
-
-      case LoadBalancingPolicy.PALB -> {
-        return new PALBBroker(0);
-      }
-
-      default -> throw new IllegalArgumentException("Umplemented Policy: " + policy);
-    }
+  static {
+    registerBuiltInPolicies();
   }
 
-  public static String autoSelect() {
+  private LoadBalancerFactory() {
+    throw new UnsupportedOperationException("LoadBalancerFactory cannot be instantiated.");
+  }
 
-    String tmp = null;
-    try {
-      ConfigManager ctx = new ConfigManager("");
+  /** Registers all built-in IA-Cloud policies. */
+  private static void registerBuiltInPolicies() {
 
-      ctx.getString("auto");
+    register(LoadBalancingPolicy.ROUND_ROBIN, options -> new RoundRobinBroker());
 
-    } catch (IOException ex) {
-      System.err.println("");
+    register(LoadBalancingPolicy.JIQ, options -> new JoinIdleQueueBroker());
+
+    register(LoadBalancingPolicy.MAX_MIN, options -> new MaxMinBroker());
+
+    register(LoadBalancingPolicy.MIN_MIN, options -> new MinMinBroker());
+
+    register(
+        LoadBalancingPolicy.WEIGHTED_ROUND_ROBIN,
+        options ->
+            new WeightedRoundRobinBroker(options.getIntArray("weights", new int[] {1, 1, 1})));
+
+    register(
+        LoadBalancingPolicy.HONEY_BEE,
+        options -> new HoneyBeeBroker(options.getInt("initialValue", 0)));
+
+    register(
+        LoadBalancingPolicy.ANT_COLONY,
+        options -> new AntColonyBroker(options.getInt("initialValue", 0)));
+
+    register(
+        LoadBalancingPolicy.PALB, options -> new PALBBroker(options.getInt("initialValue", 0)));
+  }
+
+  /**
+   * Registers a new policy.
+   *
+   * @param name policy name
+   * @param supplier policy supplier
+   */
+  public static void register(String name, PolicySupplier supplier) {
+
+    if (name == null || name.isBlank()) {
+      throw new IllegalArgumentException("Policy name cannot be null or empty.");
     }
 
-    return tmp;
+    if (supplier == null) {
+      throw new IllegalArgumentException("Policy supplier cannot be null.");
+    }
+
+    POLICIES.put(normalize(name), supplier);
+  }
+
+  /**
+   * Creates a policy without arguments.
+   *
+   * @param name policy name
+   * @return VM selection policy
+   */
+  public static VmSelectionPolicy create(String name) {
+    return create(name, new PolicyOptions());
+  }
+
+  /**
+   * Creates a policy with runtime arguments.
+   *
+   * @param name policy name
+   * @param options policy options
+   * @return VM selection policy
+   */
+  public static VmSelectionPolicy create(String name, PolicyOptions options) {
+
+    if (name == null || name.isBlank()) {
+      throw new IllegalArgumentException("Policy name cannot be null or empty.");
+    }
+
+    if (options == null) {
+      options = new PolicyOptions();
+    }
+
+    PolicySupplier supplier = POLICIES.get(normalize(name));
+
+    if (supplier == null) {
+      throw new IllegalArgumentException(
+          "Unknown load balancing policy: "
+              + name
+              + ". Registered policies: "
+              + getRegisteredPolicyNames());
+    }
+
+    return supplier.create(options);
+  }
+
+  /**
+   * Checks whether a policy exists.
+   *
+   * @param name policy name
+   * @return true if registered
+   */
+  public static boolean exists(String name) {
+
+    if (name == null || name.isBlank()) {
+      return false;
+    }
+
+    return POLICIES.containsKey(normalize(name));
+  }
+
+  /**
+   * Returns registered policy names.
+   *
+   * @return registered policy names
+   */
+  public static Set<String> getRegisteredPolicyNames() {
+    return Collections.unmodifiableSet(POLICIES.keySet());
+  }
+
+  /**
+   * Normalizes policy names.
+   *
+   * @param name policy name
+   * @return normalized name
+   */
+  private static String normalize(String name) {
+    return name.trim().toLowerCase();
   }
 }

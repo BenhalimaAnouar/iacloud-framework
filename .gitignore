@@ -28,6 +28,9 @@ Thumbs.db
 # IA-Cloud Configuration
 # ==========================================
 conf.properties
+.env
+.env.*
+!.env.example
 
 # Keep only the example configuration
 !conf.properties.example

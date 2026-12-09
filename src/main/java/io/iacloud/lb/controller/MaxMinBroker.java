@@ -14,7 +14,7 @@ import org.cloudsimplus.vms.Vm;
 
 /**
  * @author Ben Halima Anouar
-* @version 1.0.0
+ * @version 1.0.0
  * @since 1.0
  */
 public class MaxMinBroker implements VmSelectionPolicy {
@@ -88,6 +88,6 @@ public class MaxMinBroker implements VmSelectionPolicy {
 
   @Override
   public String toString() {
-    return "Max Min ";
+    return "Max-Min";
   }
 }
